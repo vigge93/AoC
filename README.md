@@ -1,4 +1,10 @@
 <!--- advent_readme_stars table --->
+## 2026 Results
+
+| Day | Part 1 | Part 2 |
+| :---: | :---: | :---: |
+<!--- advent_readme_stars table --->
+
 ## 2025 Results
 
 | Day | Part 1 | Part 2 |
@@ -15,7 +21,6 @@
 | [Day 10](https://adventofcode.com/2025/day/10) | ⭐ | ⭐ |
 | [Day 11](https://adventofcode.com/2025/day/11) | ⭐ | ⭐ |
 | [Day 12](https://adventofcode.com/2025/day/12) | ⭐ | ⭐ |
-<!--- advent_readme_stars table --->
 
 ## 2024 Results
 
