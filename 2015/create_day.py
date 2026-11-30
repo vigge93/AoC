@@ -1,3 +1,5 @@
+#!/bin/python
+import os
 import sys
 
 if __name__ == "__main__":
@@ -10,5 +12,6 @@ if __name__ == "__main__":
         codeText = codeText.replace("dayT", day)
         with open(f"day{day}.py", "x") as new_code:
             new_code.write(codeText)
+        os.chmod(f"day{day}.py", 0o755)
         with open(f"day{day}.txt", "x") as f:
             pass
