@@ -16,8 +16,8 @@ def part_1_and_2(data: Data):
     for part in data:
         counts[part] += 1
     sorted_parts = sorted(counts, key=lambda k: counts[k])
-    s1 = sorted_parts[-1]*sorted_parts[-2]*sorted_parts[-3]
-    s2 = sorted_parts[0]*sorted_parts[1]*sorted_parts[2]
+    s1 = sorted_parts[-1] * sorted_parts[-2] * sorted_parts[-3]
+    s2 = sorted_parts[0] * sorted_parts[1] * sorted_parts[2]
     return s1, s2
 
 
