@@ -1,19 +1,12 @@
 #!/bin/pypy3
 import time
 from argparse import ArgumentParser, BooleanOptionalAction
-from math import sqrt
-
-from tqdm import tqdm
 
 day = 3
 part_1_example_answer: int | None = 30
 part_2_example_answer: int | None = 196
 
-Data = list[tuple[int, int]]
-
-
-def get_dist(p1: tuple[int, int], p2: tuple[int, int]):
-    return sqrt((p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2)
+Data = set[tuple[int, int]]
 
 
 def part_1(data: Data):
@@ -38,34 +31,31 @@ def part_1(data: Data):
 def part_2(data: Data):
     n_squares = 0
     found_squares: set[frozenset[tuple[int, int]]] = set()
-    max_x = max([x for (x, _) in data])
-    max_y = max([x for (x, _) in data])
-    for tree_x, tree_y in tqdm(data):
-        for x in range(tree_x, max_x + 1):
-            for y in range(tree_y, max_y + 1):
-                if tree_x == x and tree_y == y:
-                    continue
-                if (x, y) in data:
-                    side_len_x = x - tree_x
-                    side_len_y = y - tree_y
-                    t2 = (x, y)
-                    t3 = (tree_x + side_len_y, tree_y - side_len_x)
-                    t4 = (x + side_len_y, y - side_len_x)
-                    if t3 in data and t4 in data:
-                        square = frozenset({(tree_x, tree_y), t2, t3, t4})
-                        if square not in found_squares:
-                            found_squares.add(square)
-                            n_squares += 1
+    for t1 in data:
+        for t2 in data:
+            if t1 == t2:
+                continue
+            t1_x, t1_y = t1
+            t2_x, t2_y = t2
+            side_len_x = t2_x - t1_x
+            side_len_y = t2_y - t1_y
+            t3 = (t1_x + side_len_y, t1_y - side_len_x)
+            t4 = (t2_x + side_len_y, t2_y - side_len_x)
+            if t3 in data and t4 in data:
+                square = frozenset({t1, t2, t3, t4})
+                if square not in found_squares:
+                    found_squares.add(square)
+                    n_squares += 1
     return n_squares
 
 
 def parse_data(file: str):
-    data: Data = []
+    data: Data = set()
     with open(file, "r") as f:
         for y, line in enumerate(f):
             for x, cell in enumerate(line.strip()):
                 if cell == "#":
-                    data.append((x, y))
+                    data.add((x, y))
     return data
 
 
