@@ -1,14 +1,12 @@
 #!../venv/bin/python
-from functools import cache
+from math import ceil, sqrt
 import time
 from argparse import ArgumentParser, BooleanOptionalAction
 from typing import TypedDict
 
-from tqdm import tqdm
-
 day = 8
 part_1_example_answer: str | None = "dceacbed"
-part_2_example_answer: str | None = "dceacbed"
+part_2_example_answer: str | None = "edebcaac"
 
 
 class DataDict(TypedDict):
@@ -30,16 +28,11 @@ def part_1(data: Data):
     return pass_password[data["start"] - 1 : data["start"] - 1 + data["length"]]
 
 
-@cache
 def find_N(include: int, seed_len: int):
     if include <= seed_len:
         return 0
-    N = 1
-    while True:
-        l = N * (N + 1) // 2 + seed_len
-        if l >= include:
-            break
-        N += 1
+    include -= seed_len
+    N = ceil((sqrt(8 * include + 1) - 1) / 2)
     return N
 
 
@@ -59,7 +52,7 @@ def part_2(data: Data):
     start += 100000000000000
 
     str = ""
-    for s in tqdm(range(start, start + data["length"])):
+    for s in range(start, start + data["length"]):
         str += find_c(s, seed, seed_len)
 
     return str
