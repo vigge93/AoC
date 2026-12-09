@@ -95,13 +95,13 @@ Data = dict[tuple[int, int], Tile]  # DataDict
 
 
 def deduce_uncertain(uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_tiles: Data):
-    uncertain_tiles = deepcopy(uncertain_tiles)
-    deduced_tiles = deepcopy(deduced_tiles)
+    deduced_tiles = deduced_tiles.copy()
     deduced = True
     while deduced:
         deduced = False
         new_uncertain_files: dict[tuple[int, int], set[Tile]] = {}
         for (x, y), candidates in uncertain_tiles.items():
+            new_candidates: set[Tile] = candidates
             for off in (-1, 1):
                 p_off_x = (off, 0)
                 p_off_y = (0, off)
@@ -111,21 +111,21 @@ def deduce_uncertain(uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_
                     if new_p in uncertain_tiles:
                         continue
                     if new_p not in deduced_tiles:
-                        candidates.difference_update(direction_to_blocked[dir_map[p_off]])
+                        new_candidates = new_candidates - direction_to_blocked[dir_map[p_off]]
                     elif deduced_tiles[new_p] == Tile.BLOCKED:
-                        candidates.difference_update(direction_to_blocked[dir_map[p_off]])
+                        new_candidates = new_candidates - direction_to_blocked[dir_map[p_off]]
                     elif deduced_tiles[new_p] in off_dir_blocked[p_off]:
-                        candidates.difference_update(direction_to_blocked[dir_map[p_off]])
+                        new_candidates = new_candidates - direction_to_blocked[dir_map[p_off]]
                     else:
-                        candidates.intersection_update(off_dir_required[p_off])
+                        new_candidates = new_candidates & off_dir_required[p_off]
 
-            if len(candidates) == 0:
+            if len(new_candidates) == 0:
                 return False
-            if len(candidates) == 1:
+            if len(new_candidates) == 1:
                 deduced = True
-                deduced_tiles[(x, y)] = candidates.pop()
+                deduced_tiles[(x, y)] = new_candidates.pop()
             else:
-                new_uncertain_files[(x, y)] = candidates
+                new_uncertain_files[(x, y)] = new_candidates
     
         uncertain_tiles = new_uncertain_files
 
@@ -211,8 +211,7 @@ def deduce_bfs(uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_tiles:
             return deduced_tiles
         else:
             return False
-    # print(len(uncertain_tiles))
-    deduced_tiles = deepcopy(deduced_tiles)
+    deduced_tiles = deduced_tiles.copy()
     next_tile = uncertain_tiles.popitem()
     (x, y), candidates = next_tile
     for c in candidates:
