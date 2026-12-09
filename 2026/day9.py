@@ -1,5 +1,4 @@
 #!/bin/pypy3
-from copy import deepcopy
 from enum import Enum, IntEnum, auto
 import time
 from argparse import ArgumentParser, BooleanOptionalAction
@@ -20,11 +19,13 @@ class Tile(IntEnum):
     RIGHT_TOP = 11
     LEFT_TOP = 13
 
+
 class Direction(Enum):
     LEFT = auto()
     RIGHT = auto()
     UP = auto()
     DOWN = auto()
+
 
 off_dir_blocked = {
     (-1, 0): {Tile.LEFT_TOP, Tile.LEFT_BOTTOM, Tile.VERTICAL},
@@ -39,7 +40,7 @@ off_dir_required = {
     (0, -1): {Tile.RIGHT_TOP, Tile.LEFT_TOP, Tile.VERTICAL},
     (0, 1): {Tile.RIGHT_BOTTOM, Tile.LEFT_BOTTOM, Tile.VERTICAL},
 }
-    
+
 dir_map = {
     (-1, 0): Direction.LEFT,
     (1, 0): Direction.RIGHT,
@@ -87,14 +88,15 @@ tile_to_str = {
     Tile.HORIZONTAL: "─",
     Tile.VERTICAL: "│",
     Tile.RIGHT_TOP: "└",
-    Tile.RIGHT_BOTTOM: "┌"
+    Tile.RIGHT_BOTTOM: "┌",
 }
 
 Data = dict[tuple[int, int], Tile]  # DataDict
 
 
-
-def deduce_uncertain(uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_tiles: Data):
+def deduce_uncertain(
+    uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_tiles: Data
+):
     deduced_tiles = deduced_tiles.copy()
     deduced = True
     while deduced:
@@ -111,11 +113,17 @@ def deduce_uncertain(uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_
                     if new_p in uncertain_tiles:
                         continue
                     if new_p not in deduced_tiles:
-                        new_candidates = new_candidates - direction_to_blocked[dir_map[p_off]]
+                        new_candidates = (
+                            new_candidates - direction_to_blocked[dir_map[p_off]]
+                        )
                     elif deduced_tiles[new_p] == Tile.BLOCKED:
-                        new_candidates = new_candidates - direction_to_blocked[dir_map[p_off]]
+                        new_candidates = (
+                            new_candidates - direction_to_blocked[dir_map[p_off]]
+                        )
                     elif deduced_tiles[new_p] in off_dir_blocked[p_off]:
-                        new_candidates = new_candidates - direction_to_blocked[dir_map[p_off]]
+                        new_candidates = (
+                            new_candidates - direction_to_blocked[dir_map[p_off]]
+                        )
                     else:
                         new_candidates = new_candidates & off_dir_required[p_off]
 
@@ -126,7 +134,7 @@ def deduce_uncertain(uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_
                 deduced_tiles[(x, y)] = new_candidates.pop()
             else:
                 new_uncertain_files[(x, y)] = new_candidates
-    
+
         uncertain_tiles = new_uncertain_files
 
     return uncertain_tiles, deduced_tiles
@@ -154,35 +162,35 @@ def part_1(data: Data):
 
     s = 0
     for (x, y), tile in deduced_tiles.items():
-        s += tile*(1 + y + x*1000)
+        s += tile * (1 + y + x * 1000)
     return s
 
 
-def detect_loop(deduced_tiles: Data):
-    candidates: set[tuple[int, int]] = set()
-    for k, t in deduced_tiles.items():
-        if t != Tile.BLOCKED:
-            candidates.add(k)
+def detect_loop(deduced_tiles: Data, blocked_tiles: set[tuple[int, int]]):
+    candidates: set[tuple[int, int]] = deduced_tiles.keys() - blocked_tiles
     candidates_len = len(candidates)
 
     while candidates:
         visited: set[tuple[int, int]] = set()
         next_c: tuple[int, int] = candidates.pop()
+        start_c = next_c
         visited.add(next_c)
         found_next = True
+        explored_both = False
         while found_next:
             found_next = False
             both_in_visited = True
+
             for offset in tile_to_offsets[deduced_tiles[next_c]]:
-                next_x, next_y = next_c[0] + offset[0], next_c[1] + offset[1]
-                if (next_x, next_y) in visited:
+                next_p = next_c[0] + offset[0], next_c[1] + offset[1]
+                if next_p in visited:
                     continue
-                elif (next_x, next_y) not in deduced_tiles:
+                elif next_p not in deduced_tiles:
                     both_in_visited = False
                 else:
                     both_in_visited = False
                     found_next = True
-                    next_c = (next_x, next_y)
+                    next_c = next_p
                     if next_c in candidates:
                         candidates.remove(next_c)
                     visited.add(next_c)
@@ -190,7 +198,13 @@ def detect_loop(deduced_tiles: Data):
             if both_in_visited:
                 return True, len(visited) == candidates_len
 
+            if not found_next and not explored_both:
+                explored_both = True
+                found_next = True
+                next_c = start_c
+
     return False, False
+
 
 def print_deduced(deduced: Data):
     max_x = max([x for (x, _) in data]) + 1
@@ -202,29 +216,33 @@ def print_deduced(deduced: Data):
             else:
                 print(".", end="")
         print()
-    
 
-def deduce_bfs(uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_tiles: Data) -> Literal[False] | Data:
+
+def deduce_dfs(
+    uncertain_tiles: dict[tuple[int, int], set[Tile]],
+    deduced_tiles: Data,
+    blocked_tiles: set[tuple[int, int]],
+) -> Literal[False] | Data:
     if not uncertain_tiles:
-        _, full = detect_loop(deduced_tiles)
+        _, full = detect_loop(deduced_tiles, blocked_tiles)
         if full:
             return deduced_tiles
         else:
             return False
     deduced_tiles = deduced_tiles.copy()
-    next_tile = uncertain_tiles.popitem()
-    (x, y), candidates = next_tile
+    x, y = sorted(uncertain_tiles, key=lambda p: len(uncertain_tiles[p]))[0]
+    candidates = uncertain_tiles[(x, y)]
+    del uncertain_tiles[(x, y)]
     for c in candidates:
         deduced_tiles[(x, y)] = c
         res = deduce_uncertain(uncertain_tiles, deduced_tiles)
         if not res:
             continue
         new_uncertain, new_deduced = res
-        # print_deduced(new_deduced)
-        loop, full = detect_loop(new_deduced)
+        loop, full = detect_loop(new_deduced, blocked_tiles)
         if loop and len(new_uncertain) > 0:
             continue
-        deduced = deduce_bfs(new_uncertain, new_deduced)
+        deduced = deduce_dfs(new_uncertain, new_deduced, blocked_tiles)
         if not deduced:
             continue
         return deduced
@@ -234,6 +252,7 @@ def deduce_bfs(uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_tiles:
 
 def part_2(data: Data):
     deduced_tiles: Data = {}
+    blocked_tiles: set[tuple[int, int]] = set()
     uncertain_tiles: dict[tuple[int, int], set[Tile]] = {}
 
     for pos, tile in data.items():
@@ -247,21 +266,23 @@ def part_2(data: Data):
                 Tile.LEFT_TOP,
             }
         else:
+            if tile == Tile.BLOCKED:
+                blocked_tiles.add(pos)
             deduced_tiles[pos] = tile
 
     res = deduce_uncertain(uncertain_tiles, deduced_tiles)
     if res:
         uncertain_tiles, deduced_tiles = res
 
-    res = deduce_bfs(uncertain_tiles, deduced_tiles)
+    res = deduce_dfs(uncertain_tiles, deduced_tiles, blocked_tiles)
     if res:
         deduced_tiles = res
 
     s = 0
     for (x, y), tile in deduced_tiles.items():
-        s += tile*(1 + y + x*1000)
+        s += tile * (1 + y + x * 1000)
     return s
-            
+
 
 def parse_data(file: str):
     data: Data = {}
