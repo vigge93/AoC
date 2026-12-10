@@ -1,4 +1,4 @@
-#!../venv/bin/python3
+#!../venv/bin/python
 import cProfile
 from collections import deque
 from heapq import heapify, heappop, heappush
@@ -59,22 +59,32 @@ def reverse_floodfill(matrix: DataDict, start: Pos):
                 queue.append((new_p, steps + 1))
     return visited
 
-def h(distances: dict[Pos, int], state: frozenset[Pos]):
+def h(distances: dict[Pos, int], state: tuple[Pos,...]):
     return max(map(lambda r: distances[r], state))
 
-def goal_reached(matrix: DataDict, state: frozenset[Pos]):
+def goal_reached(matrix: DataDict, state: tuple[Pos, ...]):
     for robot in state:
         if robot not in matrix["shelters"]:
             return False
     return True
 
+def get_next_robots(matrix: DataDict, current: tuple[Pos,...], dx: int, dy: int):
+    next_robots: list[Pos] = []
+    for robot in current:
+        x, y = robot
+        new_p = x + dx, y + dy
+        if is_valid(matrix, new_p):
+            next_robots.append(new_p)
+        else:
+            next_robots.append(robot)
 
-def a_star(matrix: DataDict, start: set[Pos], distances: dict[Pos, int]):
-    fstart = frozenset(start)
-    g_score = {fstart: 0}
-    f_score = {fstart: h(distances, fstart)}
-    f_score_open_set_heap = [(f_score[fstart], fstart)]
-    open_set = {fstart}
+    return tuple(next_robots)
+    
+def a_star(matrix: DataDict, start: tuple[Pos,...], distances: dict[Pos, int]):
+    g_score = {start: 0}
+    f_score = {start: h(distances, start)}
+    f_score_open_set_heap = [(f_score[start], start)]
+    open_set = {start}
 
     while open_set:
         _, current = heappop(f_score_open_set_heap)
@@ -84,27 +94,14 @@ def a_star(matrix: DataDict, start: set[Pos], distances: dict[Pos, int]):
         open_set.remove(current)
 
         for dx, dy in DIRECTIONS:
-            next_robots: set[Pos] = set()
-            for robot in current:
-                x, y = robot
-                new_p = x + dx, y + dy
-                if is_valid(matrix, new_p):
-                    next_robots.add(new_p)
-                else:
-                    next_robots.add(robot)
-
-            f_next_robots = frozenset(next_robots)
+            f_next_robots = get_next_robots(matrix, current, dx, dy)
             tentative_g_score = g_score[current] + 1
             if f_next_robots not in g_score or tentative_g_score < g_score[f_next_robots]:
                 g_score[f_next_robots] = tentative_g_score
                 f_score[f_next_robots] = tentative_g_score + h(distances, f_next_robots)
                 if f_next_robots not in open_set:
                     open_set.add(f_next_robots)
-                else:
-                    f_score_open_set_heap = list(filter(lambda r: r[1] != f_next_robots, f_score_open_set_heap))
-                    heapify(f_score_open_set_heap)
-                heappush(f_score_open_set_heap, (f_score[f_next_robots], f_next_robots))
-                
+                    heappush(f_score_open_set_heap, (f_score[f_next_robots], f_next_robots))
 
     return 0
 
@@ -128,12 +125,11 @@ def work(area: DataDict):
 
 def part_2(data: Data):
     res = 1
-    # area = data[0]
     for area in data:
         distances: dict[Pos, int] = {}
         for shelter in area["shelters"]:
             distances.update(reverse_floodfill(area, shelter))
-        s = a_star(area, area["robots"], distances)
+        s = a_star(area, tuple(area["robots"]), distances)
         print(s)
         res *= s
     
