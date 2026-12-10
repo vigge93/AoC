@@ -1,7 +1,8 @@
 #!../venv/bin/python
-import cProfile
 from collections import deque
-from heapq import heapify, heappop, heappush
+from functools import reduce
+from heapq import heappop, heappush
+from multiprocessing import Pool
 import time
 from argparse import ArgumentParser, BooleanOptionalAction
 from typing import TypedDict
@@ -12,24 +13,30 @@ part_2_example_answer: int | None = 11424
 
 Pos = tuple[int, int]
 
+
 class DataDict(TypedDict):
     robots: set[Pos]
     crystals: set[Pos]
     shelters: set[Pos]
     paths: set[Pos]
 
+
 Data = list[DataDict]
 
 DIRECTIONS = [(1, 0), (0, -1), (0, 1), (-1, 0)]
 
+
 def is_valid(matrix: DataDict, p: Pos):
     return p in matrix["paths"] or p in matrix["shelters"]
+
 
 def is_shelter(matrix: DataDict, p: Pos):
     return p in matrix["shelters"]
 
+
 def is_robot(matrix: DataDict, p: Pos):
     return p in matrix["robots"]
+
 
 def bfs_part_1(matrix: DataDict, start: Pos):
     visited: set[Pos] = set()
@@ -45,6 +52,7 @@ def bfs_part_1(matrix: DataDict, start: Pos):
                 queue.append((new_p, steps + 1))
     return 0
 
+
 def reverse_floodfill(matrix: DataDict, start: Pos):
     visited: dict[Pos, int] = {start: 0}
     queue = deque([(start, 0)])
@@ -59,8 +67,10 @@ def reverse_floodfill(matrix: DataDict, start: Pos):
                 queue.append((new_p, steps + 1))
     return visited
 
-def h(distances: dict[Pos, int], state: tuple[Pos,...]):
+
+def h(distances: dict[Pos, int], state: tuple[Pos, ...]):
     return max(map(lambda r: distances[r], state))
+
 
 def goal_reached(matrix: DataDict, state: tuple[Pos, ...]):
     for robot in state:
@@ -68,7 +78,8 @@ def goal_reached(matrix: DataDict, state: tuple[Pos, ...]):
             return False
     return True
 
-def get_next_robots(matrix: DataDict, current: tuple[Pos,...], dx: int, dy: int):
+
+def get_next_robots(matrix: DataDict, current: tuple[Pos, ...], dx: int, dy: int):
     next_robots: list[Pos] = []
     for robot in current:
         x, y = robot
@@ -79,8 +90,9 @@ def get_next_robots(matrix: DataDict, current: tuple[Pos,...], dx: int, dy: int)
             next_robots.append(robot)
 
     return tuple(next_robots)
-    
-def a_star(matrix: DataDict, start: tuple[Pos,...], distances: dict[Pos, int]):
+
+
+def a_star(matrix: DataDict, start: tuple[Pos, ...], distances: dict[Pos, int]):
     g_score = {start: 0}
     f_score = {start: h(distances, start)}
     f_score_open_set_heap = [(f_score[start], start)]
@@ -96,12 +108,17 @@ def a_star(matrix: DataDict, start: tuple[Pos,...], distances: dict[Pos, int]):
         for dx, dy in DIRECTIONS:
             f_next_robots = get_next_robots(matrix, current, dx, dy)
             tentative_g_score = g_score[current] + 1
-            if f_next_robots not in g_score or tentative_g_score < g_score[f_next_robots]:
+            if (
+                f_next_robots not in g_score
+                or tentative_g_score < g_score[f_next_robots]
+            ):
                 g_score[f_next_robots] = tentative_g_score
                 f_score[f_next_robots] = tentative_g_score + h(distances, f_next_robots)
                 if f_next_robots not in open_set:
                     open_set.add(f_next_robots)
-                    heappush(f_score_open_set_heap, (f_score[f_next_robots], f_next_robots))
+                    heappush(
+                        f_score_open_set_heap, (f_score[f_next_robots], f_next_robots)
+                    )
 
     return 0
 
@@ -115,30 +132,24 @@ def part_1(data: Data):
         res *= s
     return res
 
+
 def work(area: DataDict):
     distances: dict[Pos, int] = {}
     for shelter in area["shelters"]:
         distances.update(reverse_floodfill(area, shelter))
-    s = a_star(area, area["robots"], distances)
-    print(s)
+    s = a_star(area, tuple(area["robots"]), distances)
     return s
 
+
 def part_2(data: Data):
-    res = 1
-    for area in data:
-        distances: dict[Pos, int] = {}
-        for shelter in area["shelters"]:
-            distances.update(reverse_floodfill(area, shelter))
-        s = a_star(area, tuple(area["robots"]), distances)
-        print(s)
-        res *= s
-    
-    return res
+    with Pool() as p:
+        res = p.imap_unordered(work, data)
+        return reduce(lambda r1, r2: r1 * r2, res)
 
 
 def parse_data(file: str):
     data: Data = []
-    d: DataDict =  {
+    d: DataDict = {
         "robots": set(),
         "crystals": set(),
         "shelters": set(),
@@ -149,7 +160,7 @@ def parse_data(file: str):
         for line in f:
             if not line.strip():
                 data.append(d)
-                d =  {
+                d = {
                     "robots": set(),
                     "crystals": set(),
                     "shelters": set(),
@@ -203,7 +214,6 @@ if __name__ == "__main__":
         data_time = time.perf_counter_ns()
         p1 = part_1(data)
         p1_time = time.perf_counter_ns()
-        # cProfile.run("part_2(data)")
         p2 = part_2(data)
         end_time = time.perf_counter_ns()
         print(
