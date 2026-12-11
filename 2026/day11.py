@@ -1,5 +1,4 @@
 #!/bin/pypy3
-#!../venv/bin/python
 from dataclasses import dataclass
 from enum import Enum, auto
 import time
@@ -58,30 +57,27 @@ def part_1(data: Data):
     return acc
 
 def consolidate_ranges(ranges: list[tuple[int, int]]):
-    new_ranges: list[tuple[int, int]] = []
+    new_ranges: dict[int, tuple[int, int]] = {}
     for r1_start, r1_end in ranges:
-        for r2_idx in range(len(new_ranges) - 1, -1, -1):
-            r2_start, r2_end = new_ranges[r2_idx]
-            if r1_start >= r2_start and r1_end <= r2_end:
-                # r2 covers r1
-                continue
-            elif r2_start >= r1_start and r2_end <= r1_end:
-                # r1 covers r2
-                del new_ranges[r2_idx]
-            elif r2_start >= r1_start and r2_start <= (r1_end + 1) and r2_end > r1_end:
-                # r1,r2,r1,r2
-                r1_end = r2_end
-                del new_ranges[r2_idx]
-            elif r2_end <= r1_end and r2_end >= (r1_start - 1) and r2_start < r1_start:
-                # r2,r1,r2,r1
-                r1_start = r2_start
-                del new_ranges[r2_idx]
-        new_ranges.append((r1_start, r1_end))
-    return new_ranges
+        # We never get overlapping ranges, only adjacent ones.
+        if r1_end + 1 in new_ranges: 
+            # r1,r1,r2,r2
+            r2_start, r2_end = new_ranges[r1_end + 1]
+            r1_end = r2_end
+            del new_ranges[r2_start]
+            new_ranges.pop(r2_end, None)
+        elif r1_start - 1 in new_ranges:
+            # r2,r2,r1,r1
+            r2_start, r2_end = new_ranges[r1_start - 1]
+            r1_start = r2_start
+            del new_ranges[r2_start]
+            new_ranges.pop(r2_end, None)
+        new_ranges[r1_start] = (r1_start, r1_end)
+        new_ranges[r1_end] = (r1_start, r1_end)
+    return list(set(new_ranges.values()))
 
 
 def dfs(instructions: Data, ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    print(len(instructions), len(ranges))
     if not instructions:
         return ranges
     new_ranges: list[tuple[int, int]] = []
@@ -145,7 +141,7 @@ def dfs(instructions: Data, ranges: list[tuple[int, int]]) -> list[tuple[int, in
                     new_range_start = inst.condition.val + 1
                 new_ranges.append((new_range_start, new_range_end))
 
-    new_ranges = consolidate_ranges(new_ranges)
+        new_ranges = consolidate_ranges(new_ranges)
     return dfs(instructions[:-1], new_ranges)
 
 def part_2(data: Data):
