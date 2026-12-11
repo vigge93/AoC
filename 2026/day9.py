@@ -1,5 +1,9 @@
 #!/bin/pypy3
+import cProfile
 from enum import Enum, IntEnum, auto
+from functools import cache
+import io
+import pstats
 import time
 from argparse import ArgumentParser, BooleanOptionalAction
 from typing import Literal
@@ -93,12 +97,34 @@ tile_to_str = {
 
 Data = dict[tuple[int, int], Tile]  # DataDict
 
+def get_find_other_end(deduced_tiles: Data):
+
+    @cache
+    def find_other_end(p: tuple[int, int], fr: tuple[int, int]):
+        local_deduced_tiles = deduced_tiles.copy()
+        visited = {fr}
+        while p in local_deduced_tiles and p not in visited:
+            visited.add(p)
+            old_p = p
+            for offset in tile_to_offsets[local_deduced_tiles[p]]:
+                next_p = p[0] + offset[0], p[1] + offset[1]
+                if next_p in visited:
+                    continue
+                p = next_p
+                break
+            del local_deduced_tiles[old_p]
+        if not any(local_deduced_tiles.values()):
+            return (-100, -100)
+        return p
+    return find_other_end
 
 def deduce_uncertain(
-    uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_tiles: Data
+    uncertain_tiles: dict[tuple[int, int], set[Tile]], deduced_tiles: Data, avoid_loops: bool=False
 ):
     deduced_tiles = deduced_tiles.copy()
     deduced = True
+    if avoid_loops:
+        find_other_end = get_find_other_end(deduced_tiles)
     while deduced:
         deduced = False
         new_uncertain_files: dict[tuple[int, int], set[Tile]] = {}
@@ -126,6 +152,12 @@ def deduce_uncertain(
                         )
                     else:
                         new_candidates = new_candidates & off_dir_required[p_off]
+                        if avoid_loops:
+                            end_x, end_y = find_other_end(new_p, (x, y))
+                            dx, dy = end_x - x, end_y - y
+                            if dx*dy == 0 and (abs(dx) == 1 or abs(dy) == 1):
+                                new_candidates = new_candidates - direction_to_blocked[dir_map[(dx, dy)]]
+                                
 
             if len(new_candidates) == 0:
                 return False
@@ -235,7 +267,7 @@ def deduce_dfs(
     del uncertain_tiles[(x, y)]
     for c in candidates:
         deduced_tiles[(x, y)] = c
-        res = deduce_uncertain(uncertain_tiles, deduced_tiles)
+        res = deduce_uncertain(uncertain_tiles, deduced_tiles, avoid_loops=True)
         if not res:
             continue
         new_uncertain, new_deduced = res
@@ -270,7 +302,7 @@ def part_2(data: Data):
                 blocked_tiles.add(pos)
             deduced_tiles[pos] = tile
 
-    res = deduce_uncertain(uncertain_tiles, deduced_tiles)
+    res = deduce_uncertain(uncertain_tiles, deduced_tiles, avoid_loops=True)
     if res:
         uncertain_tiles, deduced_tiles = res
 
@@ -334,8 +366,17 @@ if __name__ == "__main__":
         data_time = time.perf_counter_ns()
         p1 = part_1(data)
         p1_time = time.perf_counter_ns()
+        from pstats import SortKey
+        pr = cProfile.Profile()
+        pr.enable()
         p2 = part_2(data)
         end_time = time.perf_counter_ns()
+        pr.disable()
+        s = io.StringIO()
+        sortby = SortKey.TIME
+        ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
+        ps.print_stats()
+        print(s.getvalue())
         print(
             f"""=== Day {day:02} ===\n"""
             f"""  · Loading data\n"""
