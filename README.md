@@ -14,6 +14,7 @@
 | [Day 9](https://adventofcode.com/2026/day/9) | ⭐ | ⭐ |
 | [Day 10](https://adventofcode.com/2026/day/10) | ⭐ | ⭐ |
 | [Day 11](https://adventofcode.com/2026/day/11) | ⭐ | ⭐ |
+| [Day 12](https://adventofcode.com/2026/day/12) | ⭐ | ⭐ |
 <!--- advent_readme_stars table --->
 
 ## 2025 Results
