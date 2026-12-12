@@ -67,53 +67,74 @@ def get_side(off: int, dir: Direction):
 def h(current: Pos, end: Pos):
     return abs(end[0] - current[0]) + abs(end[1] - current[1])
 
-def recurse_a_star(room: str, from_dir: Direction, to_dir: Direction, depth: int) -> int:
+def h_m(current: Pos, dir: Direction):
+    if dir == Direction.LEFT:
+        return current[0]
+    elif dir == Direction.UP:
+        return current[1]
+    elif dir == Direction.DOWN:
+        return side_len - 1 - current[1]
+    else:
+        return side_len - 1 - current[0]
+
+invalid_recursions: set[tuple[str, Direction, Direction]] = set()
+
+def recurse_a_star(room: str, from_dir: Direction, to_dir: Direction, depth: int) -> int | float:
+    if (room, from_dir, to_dir) in invalid_recursions:
+        return float("inf")
+
     rec_room = data[room]["recursive"]
-    min_distance = float("inf")
+    g_score: dict[tuple[Pos, Direction], int | float] = {}
+    f_score: dict[tuple[Pos, Direction], int | float] = {}
+    f_score_open_set_heap: list[tuple[int | float, tuple[Pos, Direction]]] = []
+    open_set: set[tuple[Pos, Direction]] = set()
+    
+    goal: set[Pos] = set()
+    for e in range(side_len):
+        end = get_side(e, to_dir)
+        goal.add(end)  
+
     for s in range(side_len):
-        for e in range(side_len):
-            start = get_side(s, from_dir)
-            end = get_side(e, to_dir)
-            g_score = {start: (0, from_dir)}
-            f_score = {start: h(start, end)}
-            f_score_open_set_heap = [(f_score[start], (start, from_dir))]
-            open_set = {(start, from_dir)}
+        start = get_side(s, from_dir)
+        g_score[(start, from_dir)] = 0
+        f_score[(start, from_dir)] = h_m(start, to_dir)
+        heappush(f_score_open_set_heap, (f_score[(start, from_dir)], (start, from_dir)))
+        open_set.add((start, from_dir))
+    while open_set:
+        _, (current) = heappop(f_score_open_set_heap)
+        current_pos, current_from = current
+        if current_pos in goal:
+            distance = g_score[current] + get_weight(rec_room[current_pos], current_from, to_dir, depth-1)
+            if not isinf(distance):
+                return distance
 
-            while open_set:
-                _, (current) = heappop(f_score_open_set_heap)
-                current_pos, current_from = current
-                if current_pos == end:
-                    distance = g_score[current_pos][0] + get_weight(rec_room[current_pos], current_from, to_dir, depth-1)
-                    if distance < min_distance:
-                        min_distance = distance
-                        break
+        open_set.remove(current)
 
-                open_set.remove(current)
-
-                current_pos, current_from = current
-                for dx, dy in DIRECTIONS:
-                    next_room = current_pos[0] + dx, current_pos[1] + dy
-                    if next_room not in rec_room:
-                        continue
-                    next_to = dir_map[(dx, dy)]
-                    if next_to == current_from:
-                        continue
-                    tentative_g_score = g_score[current_pos][0] + get_weight(rec_room[current_pos], current_from, next_to , depth - 1) + 1
-                    if isinf(tentative_g_score):
-                        continue
-                    if (
-                        next_room not in g_score
-                        or tentative_g_score < g_score[next_room][0]
-                    ):
-                        next_from = inverse_dir[next_to]
-                        g_score[next_room] = (tentative_g_score, next_from)
-                        f_score[next_room] = tentative_g_score + h(next_room, end)
-                        if (next_room, next_from) not in open_set:
-                            open_set.add((next_room, next_from))
-                            heappush(
-                                f_score_open_set_heap, (f_score[next_room], (next_room, next_from))
-                            )
-    return min_distance
+        for dx, dy in DIRECTIONS:
+            next_room = current_pos[0] + dx, current_pos[1] + dy
+            if next_room not in rec_room:
+                continue
+            next_to = dir_map[(dx, dy)]
+            if next_to == current_from:
+                continue
+            tentative_g_score = g_score[current] + get_weight(rec_room[current_pos], current_from, next_to , depth - 1) + 1
+            if isinf(tentative_g_score):
+                continue
+            next_from = inverse_dir[next_to]
+            next = (next_room, next_from)
+            if (
+                next not in g_score
+                or tentative_g_score < g_score[next]
+            ):
+                g_score[next] = tentative_g_score
+                f_score[next] = tentative_g_score + h_m(next_room, to_dir)
+                if next not in open_set:
+                    open_set.add(next)
+                    heappush(
+                        f_score_open_set_heap, (f_score[next], next)
+                    )
+    invalid_recursions.add((room, from_dir, to_dir))
+    return float("inf")
 
 def get_mundane_side(dir: Direction):
     if dir == Direction.LEFT:
