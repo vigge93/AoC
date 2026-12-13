@@ -1,9 +1,6 @@
 #!/bin/pypy3
-import cProfile
 from enum import Enum, IntEnum, auto
 from functools import cache
-import io
-import pstats
 import time
 from argparse import ArgumentParser, BooleanOptionalAction
 from typing import Literal
@@ -366,17 +363,8 @@ if __name__ == "__main__":
         data_time = time.perf_counter_ns()
         p1 = part_1(data)
         p1_time = time.perf_counter_ns()
-        from pstats import SortKey
-        pr = cProfile.Profile()
-        pr.enable()
         p2 = part_2(data)
         end_time = time.perf_counter_ns()
-        pr.disable()
-        s = io.StringIO()
-        sortby = SortKey.TIME
-        ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
-        ps.print_stats()
-        print(s.getvalue())
         print(
             f"""=== Day {day:02} ===\n"""
             f"""  · Loading data\n"""
